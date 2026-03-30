@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Grid — Puzzle Survival</title>
+    <meta name="description" content="A minimalist neon-themed puzzle survival game. Connect power plants to houses before time runs out.">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0f18;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <!-- Phaser 3 v3.90.0 -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+
+    <!-- Game modules (order matters: constants first, then scene, then entry) -->
+    <script src="js/constants.js"></script>
+    <script src="js/GraphManager.js"></script>
+    <script src="js/InputManager.js"></script>
+    <script src="js/GameLoop.js"></script>
+    <script src="js/PlayScene.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

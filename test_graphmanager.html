@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head><title>GraphManager Test</title></head>
+<body>
+<pre id="output" style="font-family:monospace;font-size:14px;padding:20px;background:#111;color:#0f0;"></pre>
+<script>
+const GRID = { CELL_SIZE: 40 };
+const THERMAL = { COOL_MAX: 40, WARM_MAX: 70, HOT_MAX: 90, FLASH_SPEED: 8 };
+const GAMEPLAY = {
+    DEFAULT_SUPPLY: 100, DEFAULT_DEMAND: 10, DEFAULT_CAPACITY: 25,
+    THERMAL_HEAT_RATE: 2, THERMAL_COOL_RATE: 1, THERMAL_LOAD_THRESHOLD: 0.4,
+};
+</script>
+<script src="js/GraphManager.js"></script>
+<script>
+const log = (msg) => { document.getElementById('output').textContent += msg + '\n'; };
+const assert = (cond, msg) => { log(cond ? '✅ ' + msg : '❌ FAIL: ' + msg); if (!cond) window._anyFail = true; };
+
+try {
+    const gm = new GraphManager();
+
+    // ── Node CRUD ──
+    const p1 = gm.addNode('plant', 2, 2);
+    const h1 = gm.addNode('house', 2, 5);
+    assert(p1 === 1, 'addNode plant returns 1');
+    assert(h1 === 2, 'addNode house returns 2');
+    assert(gm.getNode(p1).type === 'plant', 'getNode returns correct type');
+    assert(gm.getAllNodes().length === 2, 'getAllNodes returns 2 nodes');
+
+    // ── Wire CRUD with explicit connections ──
+    gm.addWire(2, 3);
+    gm.addWire(2, 4);
+    gm.connectWires(2, 3, 2, 4);
+    assert(gm.getAllWires().length === 2, 'getAllWires returns 2 wires');
+
+    // Plant (2,2) -> Wire (2,3) -> Wire (2,4) -> House (2,5)
+    gm.recalculateFlow();
+    assert(gm.getCell(2, 3).currentFlow === 10, 'wire (2,3) flow = demand (got ' + gm.getCell(2, 3).currentFlow + ')');
+    assert(gm.getCell(2, 4).currentFlow === 10, 'wire (2,4) flow = demand (got ' + gm.getCell(2, 4).currentFlow + ')');
+    assert(gm.getNode(h1).receivedPower === 10, 'house received power');
+
+    // ── isConnected ──
+    assert(gm.isConnected(h1) === true, 'house connected to plant');
+
+    // ── Unpowered houses ──
+    const h2 = gm.addNode('house', 8, 8);
+    gm.recalculateFlow();
+    const unpowered = gm.getUnpoweredHouses();
+    assert(unpowered.length === 1, 'h2 is unpowered (no wire)');
+    assert(gm.isConnected(h2) === false, 'h2 is not connected');
+
+    // ── Explicit connections: adjacent wires without connectWires are NOT connected ──
+    gm.addWire(3, 3); // adjacent to (2,3) but NOT connected via connectWires
+    gm.recalculateFlow();
+    assert(gm.getCell(3, 3).currentFlow === 0, 'unconnected adjacent wire has 0 flow');
+
+    // ── Diagonal adjacency for wire-to-node still works ──
+    const pDiag = gm.addNode('plant', 10, 10);
+    const hDiag = gm.addNode('house', 12, 12);
+    gm.addWire(11, 11);
+    gm.recalculateFlow();
+    assert(gm.getCell(11, 11).currentFlow === 10, 'diagonal wire-to-node auto-connects');
+    assert(gm.getNode(hDiag).receivedPower === 10, 'diagonal house received power');
+
+    // ── Visual segments: only explicit connections ──
+    const segs = gm.getVisualSegments();
+    // (3,3) is diagonally adjacent to plant at (2,2), so it DOES get a wire-to-node segment
+    // But it has no explicit wire-to-wire connections — that's the key behavior
+    const wire33 = gm.getCell(3, 3);
+    assert(wire33.connections.size === 0, 'unconnected wire (3,3) has no explicit wire connections');
+
+    // ── removeWire cleans up connections ──
+    gm.removeWire(2, 3);
+    const cell24 = gm.getCell(2, 4);
+    assert(!cell24.connections.has('2,3'), 'removeWire cleans up neighbor connections');
+
+    // ── Thermal ──
+    const p5 = gm.addNode('plant', 20, 20);
+    const h5 = gm.addNode('house', 20, 22);
+    gm.addWire(20, 21, 5); // capacity 5, demand 10 → capped at 5
+    gm.recalculateFlow();
+    assert(gm.getCell(20, 21).currentFlow === 5, 'flow capped at capacity');
+    assert(gm.getCell(20, 21).thermal > 0, 'thermal increased on overloaded wire');
+
+    log('\n' + (window._anyFail ? '⚠️ SOME TESTS FAILED' : '🎉 ALL TESTS PASSED'));
+} catch(e) {
+    log('❌ EXCEPTION: ' + e.message + '\n' + e.stack);
+}
+</script>
+</body>
+</html>
