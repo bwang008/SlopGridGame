@@ -107,10 +107,10 @@ class GraphManager {
             }
         }
 
-        // Wire↔Node: spatial 8-way adjacency
+        // Wire↔Node: spatial 4-way adjacency
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-                if (dx === 0 && dy === 0) continue;
+                if (Math.abs(dx) + Math.abs(dy) !== 1) continue; // Only 4-way
                 const nKey = this._cellKey(gx + dx, gy + dy);
                 if (added.has(nKey)) continue;
                 const nb = this.cells.get(nKey);
@@ -128,6 +128,8 @@ class GraphManager {
     // ─── Flow Calculation ────────────────────────────────────────
 
     recalculateFlow() {
+        this.flowVectors = new Map(); // Tracks direction and amount of net flow between adjacent cells
+
         for (const cell of this.cells.values()) {
             if (cell.type === 'wire' && !cell.failed) cell.currentFlow = 0;
         }
@@ -155,6 +157,15 @@ class GraphManager {
                 maxFlow = Math.max(0, maxFlow);
                 if (maxFlow <= 0) break;
                 for (const c of path) { if (c.type === 'wire') c.currentFlow += maxFlow; }
+
+                // Track directional flow vectors from Plant -> House
+                for (let i = 0; i < path.length - 1; i++) {
+                    const fromCell = path[i];
+                    const toCell = path[i+1];
+                    const edgeStr = `${fromCell.gx},${fromCell.gy}|${toCell.gx},${toCell.gy}`;
+                    this.flowVectors.set(edgeStr, (this.flowVectors.get(edgeStr) || 0) + maxFlow);
+                }
+
                 remainingSupply.set(plantId, plantSupply - maxFlow);
                 remainingDemand -= maxFlow;
                 house.receivedPower += maxFlow;
@@ -184,6 +195,7 @@ class GraphManager {
             }
             for (const nb of this._getNeighbors(current.gx, current.gy)) {
                 if (nb.type === 'house') continue;
+                if (nb.type === 'wire' && nb.currentFlow >= nb.capacity) continue;
                 const nbKey = this._cellKey(nb.gx, nb.gy);
                 if (!visited.has(nbKey)) {
                     visited.add(nbKey);
@@ -257,21 +269,30 @@ class GraphManager {
                     seen.add(pairId);
                     const nb = this.cells.get(connKey);
                     if (!nb || nb.failed) continue;
+
+                    const forwardFlow = this.flowVectors.get(`${cell.gx},${cell.gy}|${nb.gx},${nb.gy}`) || 0;
+                    const backwardFlow = this.flowVectors.get(`${nb.gx},${nb.gy}|${cell.gx},${cell.gy}`) || 0;
+                    const netFlow = forwardFlow - backwardFlow;
+
+                    const flowFromAToB = netFlow >= 0;
+                    const startX = flowFromAToB ? cx : nb.gx * GRID.CELL_SIZE + GRID.CELL_SIZE / 2;
+                    const startY = flowFromAToB ? cy : nb.gy * GRID.CELL_SIZE + GRID.CELL_SIZE / 2;
+                    const endX = flowFromAToB ? nb.gx * GRID.CELL_SIZE + GRID.CELL_SIZE / 2 : cx;
+                    const endY = flowFromAToB ? nb.gy * GRID.CELL_SIZE + GRID.CELL_SIZE / 2 : cy;
+
                     segments.push({
                         id: pairId,
-                        startX: cx, startY: cy,
-                        endX: nb.gx * GRID.CELL_SIZE + GRID.CELL_SIZE / 2,
-                        endY: nb.gy * GRID.CELL_SIZE + GRID.CELL_SIZE / 2,
+                        startX, startY, endX, endY,
                         thermal: cell.thermal,
-                        flow: cell.currentFlow,
+                        flow: Math.abs(netFlow),
                     });
                 }
             }
 
-            // Wire-to-node: spatial adjacency
+            // Wire-to-node: spatial 4-way adjacency
             for (let dx = -1; dx <= 1; dx++) {
                 for (let dy = -1; dy <= 1; dy++) {
-                    if (dx === 0 && dy === 0) continue;
+                    if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
                     const nKey = this._cellKey(cell.gx + dx, cell.gy + dy);
                     const nb = this.cells.get(nKey);
                     if (!nb || nb.failed) continue;
@@ -279,13 +300,22 @@ class GraphManager {
                     const pairId = key < nKey ? `${key}|${nKey}` : `${nKey}|${key}`;
                     if (seen.has(pairId)) continue;
                     seen.add(pairId);
+
+                    const forwardFlow = this.flowVectors.get(`${cell.gx},${cell.gy}|${nb.gx},${nb.gy}`) || 0;
+                    const backwardFlow = this.flowVectors.get(`${nb.gx},${nb.gy}|${cell.gx},${cell.gy}`) || 0;
+                    const netFlow = forwardFlow - backwardFlow;
+
+                    const flowFromAToB = netFlow >= 0;
+                    const startX = flowFromAToB ? cx : nb.gx * GRID.CELL_SIZE + GRID.CELL_SIZE / 2;
+                    const startY = flowFromAToB ? cy : nb.gy * GRID.CELL_SIZE + GRID.CELL_SIZE / 2;
+                    const endX = flowFromAToB ? nb.gx * GRID.CELL_SIZE + GRID.CELL_SIZE / 2 : cx;
+                    const endY = flowFromAToB ? nb.gy * GRID.CELL_SIZE + GRID.CELL_SIZE / 2 : cy;
+
                     segments.push({
                         id: pairId,
-                        startX: cx, startY: cy,
-                        endX: nb.gx * GRID.CELL_SIZE + GRID.CELL_SIZE / 2,
-                        endY: nb.gy * GRID.CELL_SIZE + GRID.CELL_SIZE / 2,
+                        startX, startY, endX, endY,
                         thermal: cell.thermal,
-                        flow: cell.currentFlow,
+                        flow: Math.abs(netFlow),
                     });
                 }
             }

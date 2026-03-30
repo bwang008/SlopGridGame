@@ -61,16 +61,16 @@ const WIRE = {
 };
 
 const GAMEPLAY = {
-    DEFAULT_SUPPLY: 100,      // default power output per plant
+    DEFAULT_SUPPLY: 200,      // default power output per plant
     DEFAULT_DEMAND: 10,       // default power draw per house
-    DEFAULT_CAPACITY: 25,     // default wire capacity (max safe current)
+    DEFAULT_CAPACITY: 50,     // default wire capacity (max safe current)
     THERMAL_HEAT_RATE: 2,     // thermal increase per tick when overloaded
-    THERMAL_COOL_RATE: 1,     // thermal decrease per tick when underloaded
-    THERMAL_LOAD_THRESHOLD: 0.4,  // fraction of capacity above which wire heats
+    THERMAL_COOL_RATE: 3,     // thermal decrease per tick when underloaded
+    THERMAL_LOAD_THRESHOLD: 0.5,  // fraction of capacity above which wire heats
 
     // Phase 4 — Game Loop
-    STARVATION_LIMIT: 30,           // ticks before unpowered house = game over
-    SPAWN_INTERVAL_INITIAL: 15,     // ticks between house spawns at start
+    STARVATION_LIMIT: 60,           // ticks before unpowered house = game over
+    SPAWN_INTERVAL_INITIAL: 25,     // ticks between house spawns at start
     SPAWN_INTERVAL_MIN: 5,          // minimum spawn interval (max difficulty)
     SPAWN_ACCELERATION: 0.95,       // multiplier applied to spawn interval each spawn
     TICK_INTERVAL_NORMAL: 1000,     // ms per tick at speed 1

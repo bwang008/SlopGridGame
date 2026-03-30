@@ -54,13 +54,12 @@ try {
     gm.recalculateFlow();
     assert(gm.getCell(3, 3).currentFlow === 0, 'unconnected adjacent wire has 0 flow');
 
-    // ── Diagonal adjacency for wire-to-node still works ──
+    // ── Diagonal adjacency for wire-to-node is DISABLED ──
     const pDiag = gm.addNode('plant', 10, 10);
     const hDiag = gm.addNode('house', 12, 12);
     gm.addWire(11, 11);
     gm.recalculateFlow();
-    assert(gm.getCell(11, 11).currentFlow === 10, 'diagonal wire-to-node auto-connects');
-    assert(gm.getNode(hDiag).receivedPower === 10, 'diagonal house received power');
+    assert(gm.getCell(11, 11).currentFlow === 0, 'diagonal wire-to-node does not auto-connect');
 
     // ── Visual segments: only explicit connections ──
     const segs = gm.getVisualSegments();

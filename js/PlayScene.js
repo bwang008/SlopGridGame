@@ -193,15 +193,15 @@ class PlayScene extends Phaser.Scene {
 
     _createWireVisual(edgeId, startX, startY, endX, endY, thermal, flow) {
         const hasFlow = flow > 0;
-        const color = hasFlow ? this._thermalToColor(thermal) : 0x334455;
+        const color = this._thermalToColor(thermal);
         const isCritical = thermal > THERMAL.HOT_MAX && hasFlow;
 
         const glowG = this.add.graphics();
-        glowG.lineStyle(WIRE.GLOW_WIDTH, color, hasFlow ? WIRE.GLOW_ALPHA : 0.08);
+        glowG.lineStyle(WIRE.GLOW_WIDTH, color, WIRE.GLOW_ALPHA);
         glowG.beginPath(); glowG.moveTo(startX, startY); glowG.lineTo(endX, endY); glowG.strokePath();
 
         const wireG = this.add.graphics();
-        wireG.lineStyle(WIRE.WIDTH, color, hasFlow ? 1 : 0.4);
+        wireG.lineStyle(WIRE.WIDTH, color, 1);
         wireG.beginPath(); wireG.moveTo(startX, startY); wireG.lineTo(endX, endY); wireG.strokePath();
 
         const particles = [];
@@ -228,21 +228,28 @@ class PlayScene extends Phaser.Scene {
         return visual;
     }
 
-    _updateWireVisual(visual, thermal, flow) {
+    _updateWireVisual(visual, thermal, flow, startX, startY, endX, endY) {
         const hasFlow = flow > 0;
-        const color = hasFlow ? this._thermalToColor(thermal) : 0x334455;
+        const color = this._thermalToColor(thermal);
         const isCritical = thermal > THERMAL.HOT_MAX && hasFlow;
 
-        if (visual.color !== color || visual.flow !== flow) {
+        // Update coordinates dynamically so particles flow the right way
+        const coordsChanged = visual.startX !== startX || visual.startY !== startY || visual.endX !== endX || visual.endY !== endY;
+        visual.startX = startX;
+        visual.startY = startY;
+        visual.endX = endX;
+        visual.endY = endY;
+
+        if (visual.color !== color || visual.flow !== flow || visual.thermal !== thermal || coordsChanged) {
             visual.glowGraphic.clear();
-            visual.glowGraphic.lineStyle(WIRE.GLOW_WIDTH, color, hasFlow ? WIRE.GLOW_ALPHA : 0.08);
+            visual.glowGraphic.lineStyle(WIRE.GLOW_WIDTH, color, WIRE.GLOW_ALPHA);
             visual.glowGraphic.beginPath();
             visual.glowGraphic.moveTo(visual.startX, visual.startY);
             visual.glowGraphic.lineTo(visual.endX, visual.endY);
             visual.glowGraphic.strokePath();
 
             visual.wireGraphic.clear();
-            visual.wireGraphic.lineStyle(WIRE.WIDTH, color, hasFlow ? 1 : 0.4);
+            visual.wireGraphic.lineStyle(WIRE.WIDTH, color, 1);
             visual.wireGraphic.beginPath();
             visual.wireGraphic.moveTo(visual.startX, visual.startY);
             visual.wireGraphic.lineTo(visual.endX, visual.endY);
@@ -276,7 +283,7 @@ class PlayScene extends Phaser.Scene {
         for (const seg of currentSegments) {
             liveIds.add(seg.id);
             if (this._wirePool.has(seg.id)) {
-                this._updateWireVisual(this._wirePool.get(seg.id), seg.thermal, seg.flow);
+                this._updateWireVisual(this._wirePool.get(seg.id), seg.thermal, seg.flow, seg.startX, seg.startY, seg.endX, seg.endY);
             } else {
                 this._createWireVisual(
                     seg.id, seg.startX, seg.startY, seg.endX, seg.endY,
